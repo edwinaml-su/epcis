@@ -15,6 +15,13 @@
       "when": 1796395832387,
       "tag": "0001_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796396424742,
+      "tag": "0002_event_context_edge_source",
+      "breakpoints": true
     }
   ]
 }

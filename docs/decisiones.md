@@ -35,3 +35,29 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
   no se comparte entre instancias.
 - **`drizzle-kit migrate` oculta el mensaje de error** (solo devuelve exit code 1). Para diagnosticar,
   revisar el log de Postgres o ejecutar el SQL de la migración con `psql`.
+
+## Fase 3 — captura y hash
+
+- **Hash canónico = port del generador de referencia de GS1** (R. Tröger / S. Schmittner,
+  github.com/RalphTro/epcis-event-hash-generator, Apache-2.0). OpenEPCIS publica el mismo hash para
+  `epcisDocWithAllGS1Keys` (`ni:///sha-256;40744f32…?ver=CBV2.0`), lo que confirma la paridad. No se
+  pudo ejecutar el generador Java de OpenEPCIS (Maven Central y ghcr.io bloqueados en el entorno), así
+  que se verificó contra los 33 vectores CBV 2.0 de la referencia: **30/30 aplicables pasan**; 3 vectores
+  `masterDataAvailableFor*` requieren expandir el GS1 Web Vocabulary completo vía JSON-LD y se omiten
+  (limitación conocida, afecta solo a extensiones con términos del GS1 Web Vocabulary sin prefijo).
+  El fixture hospitalario también coincide byte a byte con la referencia (`tests/fixtures/hospital-document.hashes`).
+- **Se emula la aritmética de Python** (`str(float)`, `Decimal`) y se parsea el JSON conservando el
+  lexema de cada número (`JSON.parse` con `context.source`, Node 22) para no perder precisión.
+- **Versión CBV 2.0** (`?ver=CBV2.0`), que es la predeterminada en OpenEPCIS.
+- **El JSON Schema oficial es draft-07**, no 2020-12: se valida con la clase Ajv draft-07 +
+  `ajv-formats`. El prompt pedía draft 2020-12; se respeta el draft del esquema oficial.
+- **`eventID` es único globalmente.** Si dos sistemas capturan el mismo evento (mismo hash), el
+  segundo es un duplicado idempotente y el evento conserva el `source_system` del primero.
+- **Validación síncrona, persistencia asíncrona.** `POST /capture` valida (esquema, límites, claves
+  prohibidas, RCA embebido) y calcula los hashes antes de responder 202; el job se procesa con pgmq
+  (o en línea si no hay pgmq). `captureErrorBehaviour` = `rollback`: un documento se persiste completo o nada.
+- **Procesamiento en Vercel:** tras el 202 se drena la cola con `waitUntil`; el adaptador Node además
+  drena cada `WORKER_INTERVAL_MS`. Mensajes fallidos se reintentan hasta 3 veces y luego se archivan.
+- **bizStep/disposition se guardan en forma corta CBV** (`shipping`) y los filtros `EQ_bizStep`
+  aceptan forma corta, URN o URI web (como OpenEPCIS). EPCs y ubicaciones se indexan en forma
+  canónica GS1 Digital Link, así `MATCH_epc` funciona con URN o DL indistintamente.

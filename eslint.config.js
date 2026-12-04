@@ -30,7 +30,7 @@ const sqlInjectionRules = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'drizzle/', 'node_modules/', 'schemas/'] },
+  { ignores: ['dist/', 'coverage/', 'drizzle/', 'node_modules/', 'schemas/', 'scratch/'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {

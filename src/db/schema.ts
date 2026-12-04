@@ -39,6 +39,8 @@ export const epcisEvents = epcis.table(
     bizLocation: text('biz_location'),
     sourceSystem: text('source_system').notNull(),
     document: jsonb('document').notNull(),
+    /** @context del documento de captura (para resolver prefijos de extensiones al devolver). */
+    context: jsonb('context'),
     captureId: uuid('capture_id').notNull(),
   },
   (t) => [
@@ -139,9 +141,12 @@ export const edges = epcis.table(
     props: jsonb('props')
       .notNull()
       .default(sql`'{}'::jsonb`),
+    /** Sistema origen del evento/análisis que creó la arista (autorización a nivel de objeto). */
+    sourceSystem: text('source_system'),
     createdAt: tstz('created_at').notNull().defaultNow(),
   },
   (t) => [
+    index('edges_source_system_idx').on(t.sourceSystem),
     uniqueIndex('edges_src_dst_type_uq').on(t.src, t.dst, t.type),
     index('edges_src_type_idx').on(t.src, t.type),
     index('edges_dst_type_idx').on(t.dst, t.type),

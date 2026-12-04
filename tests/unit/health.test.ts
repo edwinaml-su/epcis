@@ -30,12 +30,13 @@ describe('/health', () => {
     expect(await res.text()).toBe('{"status":"fail"}');
   });
 
-  it('404 en formato RFC 7807', async () => {
+  it('rutas desconocidas sin auth → 401 en formato RFC 7807 (no revela qué existe)', async () => {
     const res = await make(() => Promise.resolve(true)).request('/nope');
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(401);
     expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(res.headers.get('www-authenticate')).toContain('Bearer');
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.status).toBe(404);
+    expect(body.status).toBe(401);
     expect(body.requestId).toBeTruthy();
   });
 

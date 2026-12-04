@@ -1,0 +1,53 @@
+{
+  "title": "Mezcla IV preparada con un vial caducado",
+  "problem": {
+    "description": "Se dispensó en Sala 3 una mezcla IV preparada con un vial del lote LOTE-A23, caducado el 2026-11-15.",
+    "eventIDs": [],
+    "epcs": ["urn:epc:id:sgtin:0614141.307346.MEZCLA-0001"]
+  },
+  "whys": [
+    {
+      "question": "¿Por qué se dispensó una mezcla con un vial caducado?",
+      "answer": "La campana de preparación no verificó la fecha de caducidad del vial de entrada.",
+      "eventIDs": []
+    },
+    {
+      "question": "¿Por qué no se verificó la caducidad?",
+      "answer": "El sistema de preparación solo valida el GTIN escaneado, no la fecha de caducidad (ILMD).",
+      "eventIDs": []
+    },
+    {
+      "question": "¿Por qué solo valida el GTIN?",
+      "answer": "La integración con el repositorio EPCIS no consulta el ILMD del evento de alta (commissioning).",
+      "eventIDs": []
+    },
+    {
+      "question": "¿Por qué el vial caducado seguía en circulación?",
+      "answer": "La recepción en farmacia aceptó el lote sin bloquear existencias próximas a caducar.",
+      "eventIDs": []
+    },
+    {
+      "question": "¿Por qué no se bloqueó el lote?",
+      "answer": "No existe una regla de bloqueo automático por caducidad en el flujo de recepción.",
+      "eventIDs": []
+    }
+  ],
+  "rootCause": {
+    "description": "Falta de validación automática de caducidad (ILMD) en recepción y preparación.",
+    "category": "Método"
+  },
+  "actions": [
+    {
+      "description": "Bloquear automáticamente lotes caducados al recibirlos (regla en recepción).",
+      "type": "corrective",
+      "owner": "Jefatura de Farmacia",
+      "dueDate": "2026-12-15"
+    },
+    {
+      "description": "Consultar el ILMD vía GET /epcs/{epc}/events antes de preparar mezclas.",
+      "type": "preventive",
+      "owner": "TI Clínica",
+      "dueDate": "2027-01-15"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "@context": [
+    "https://ref.gs1.org/standards/epcis/epcis-context.jsonld",
+    { "hosp": "https://trazabilidad.example/ns/hospital/" }
+  ],
+  "type": "EPCISDocument",
+  "schemaVersion": "2.0",
+  "creationDate": "2026-11-30T08:00:00.000-06:00",
+  "epcisBody": {
+    "eventList": [
+      {
+        "type": "ObjectEvent",
+        "eventTime": "2026-11-30T08:05:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "epcList": [
+          "urn:epc:id:sgtin:0614141.107346.V0001",
+          "urn:epc:id:sgtin:0614141.107346.V0002",
+          "urn:epc:id:sgtin:0614141.107346.V0003"
+        ],
+        "action": "ADD",
+        "bizStep": "commissioning",
+        "disposition": "active",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00001.REC1" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00001.0" },
+        "ilmd": {
+          "cbvmda:lotNumber": "LOTE-A23",
+          "cbvmda:itemExpirationDate": "2026-11-15"
+        },
+        "hosp:area": "Farmacia central"
+      },
+      {
+        "type": "AggregationEvent",
+        "eventTime": "2026-11-30T09:00:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "parentID": "urn:epc:id:sscc:0614141.1234567890",
+        "childEPCs": [
+          "urn:epc:id:sgtin:0614141.107346.V0001",
+          "urn:epc:id:sgtin:0614141.107346.V0002",
+          "urn:epc:id:sgtin:0614141.107346.V0003"
+        ],
+        "action": "ADD",
+        "bizStep": "packing",
+        "disposition": "in_progress",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00001.EMP1" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00001.0" }
+      },
+      {
+        "type": "ObjectEvent",
+        "eventTime": "2026-11-30T10:30:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "epcList": ["urn:epc:id:sscc:0614141.1234567890"],
+        "action": "OBSERVE",
+        "bizStep": "receiving",
+        "disposition": "in_progress",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00003.REC" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00003.0" }
+      },
+      {
+        "type": "TransformationEvent",
+        "eventTime": "2026-11-30T11:15:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "inputEPCList": ["urn:epc:id:sgtin:0614141.107346.V0001"],
+        "inputQuantityList": [
+          {
+            "epcClass": "urn:epc:class:lgtin:0614141.207346.SSF-0425",
+            "quantity": 0.5,
+            "uom": "LTR"
+          }
+        ],
+        "outputEPCList": ["urn:epc:id:sgtin:0614141.307346.MEZCLA-0001"],
+        "transformationID": "urn:epc:id:gdti:0614141.00002.PREP-7781",
+        "bizStep": "assembling",
+        "disposition": "active",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00003.CAMPANA" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00003.0" },
+        "ilmd": { "cbvmda:itemExpirationDate": "2026-12-01" }
+      },
+      {
+        "type": "AssociationEvent",
+        "eventTime": "2026-11-30T11:40:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "parentID": "urn:epc:id:giai:0614141.BOMBA-07",
+        "childEPCs": ["urn:epc:id:sgtin:0614141.307346.MEZCLA-0001"],
+        "action": "ADD",
+        "bizStep": "installing",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00003.CAMA12" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00003.0" }
+      },
+      {
+        "type": "ObjectEvent",
+        "eventTime": "2026-11-30T12:00:00.000-06:00",
+        "eventTimeZoneOffset": "-06:00",
+        "epcList": ["urn:epc:id:sgtin:0614141.307346.MEZCLA-0001"],
+        "action": "OBSERVE",
+        "bizStep": "dispensing",
+        "disposition": "dispensed",
+        "readPoint": { "id": "urn:epc:id:sgln:0614141.00003.CAMA12" },
+        "bizLocation": { "id": "urn:epc:id:sgln:0614141.00003.0" },
+        "hosp:pacienteSeudonimo": "PSN-8f3a2c"
+      }
+    ]
+  }
+}
