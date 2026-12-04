@@ -70,10 +70,18 @@ fi
 
 # --------------------------------------------------------------------------- 2. Vercel
 if confirm vercel "Vincular el proyecto de Vercel y cargar variables (production y preview)."; then
-  vercel link --yes --project epcis "${VSCOPE[@]}" --token "$VERCEL_TOKEN"
+  if [ ! -f .vercel/project.json ]; then
+    vercel link --yes --project epcis "${VSCOPE[@]}" --token "$VERCEL_TOKEN"
+    echo "  IMPORTANTE: en Vercel → epcis → Settings → Git, desconecta el repositorio si quedó conectado."
+  fi
+  V_PROJECT_ID="$(node -p 'require("./.vercel/project.json").projectId')"
+  V_TEAM_ID="$(node -p 'require("./.vercel/project.json").orgId')"
+  # API REST de Vercel (upsert): la CLI no admite agregar variables de Preview sin preguntar la rama.
+  # El valor viaja por variable de entorno y stdin; nunca aparece en la línea de comandos ni en pantalla.
   set_env() { # set_env <nombre> <entorno> <valor>
-    vercel env rm "$1" "$2" --yes "${VSCOPE[@]}" --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true
-    printf '%s' "$3" | vercel env add "$1" "$2" "${VSCOPE[@]}" --token "$VERCEL_TOKEN" >/dev/null
+    SE_KEY="$1" SE_TARGET="$2" SE_VALUE="$3" node -e 'process.stdout.write(JSON.stringify({key:process.env.SE_KEY,value:process.env.SE_VALUE,type:"encrypted",target:[process.env.SE_TARGET]}))' |
+      curl -sS -f -o /dev/null -X POST "https://api.vercel.com/v10/projects/${V_PROJECT_ID}/env?upsert=true&teamId=${V_TEAM_ID}" \
+        -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" --data-binary @-
     echo "  $1 ($2) ✓"
   }
   for e in production preview; do
