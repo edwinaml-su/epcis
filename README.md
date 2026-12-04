@@ -152,6 +152,10 @@ Sin esas variables los tests de integración se omiten (los unitarios siempre co
 
 ## Desplegar en Vercel + Supabase
 
+`scripts/cloud-setup.sh` automatiza los pasos siguientes (repo, Vercel, roles y migración de la
+base, environments y secretos de GitHub, protección de `main`, Vercel Authentication y primer PR),
+**pidiendo confirmación antes de cada uno** y sin imprimir secretos. Pasos manuales equivalentes:
+
 1. **Supabase**: crea el proyecto, activa _backups/PITR_ y _Network Restrictions_ si tu plan lo
    permite. **No** agregues `epcis` a _Settings → API → Exposed schemas_.
 2. **Bootstrap** (una vez, desde tu máquina, con el usuario `postgres`):
