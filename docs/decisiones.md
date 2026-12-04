@@ -73,3 +73,20 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
 - **Aristas únicas por sistema origen** (migración 0003): el mismo vínculo registrado por dos sistemas
   se guarda dos veces, para que la autorización por objeto también aplique al grafo.
   `ON CONFLICT DO NOTHING` sin columnas para que el código sea compatible con ambos índices.
+
+## Fase 5 — RCA y recorridos
+
+- **Modelo de la cadena**: `Problem ─WHY→ Why(1) ─WHY→ … ─WHY→ RootCause ─CORRECTED_BY→ Action`;
+  evidencias con `EVIDENCED_BY` hacia nodos `EPCISEvent` (o `EPC`). `GET /rca/{id}/chain` recorre
+  las aristas `WHY` con una CTE recursiva y devuelve profundidad 0 (problema) … N+1 (causa raíz).
+- **N máximo de porqués configurable** (`RCA_MAX_WHYS`, por defecto 10; la metodología usa 5).
+- **Las evidencias deben existir y ser visibles** para el cliente (422 si no): impide usar eventos
+  de otro sistema origen como evidencia.
+- **RCA embebido en un evento EPCIS**: extensión `<prefijo>:analysis` cuyo prefijo apunta a
+  `RCA_NAMESPACE` en el `@context` del documento (o la IRI completa como clave). Se valida al
+  capturar (400 si es inválido) y se crea en la misma transacción que el evento, que se añade
+  automáticamente como evidencia del problema.
+- **Semántica de `/epcs/{epc}/trace`**: `backward` = de dónde viene (contenedor vía `CHILD_OF` y
+  entradas de la transformación que lo produjo); `forward` = a dónde fue (contenido y salidas de
+  transformaciones donde fue entrada). Profundidad por defecto 5, máximo `GRAPH_MAX_DEPTH`, tope de
+  2000 filas y `statement_timeout`.
