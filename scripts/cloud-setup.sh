@@ -2,7 +2,8 @@
 # Configuración en la nube (fase 10). Pide confirmación antes de cada paso que crea o cambia algo.
 # Lee TODO del entorno y nunca imprime valores de secretos.
 #
-# Requisitos: gh (autenticado), vercel, supabase, pnpm, node 22, psql.
+# Requisitos: gh (autenticado), vercel, supabase, pnpm, node 22 (en Windows: Git Bash).
+# Antes: pnpm install (el script usa el paquete postgres del proyecto).
 # Variables: VERCEL_TOKEN SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD
 #            DATABASE_URL DATABASE_URL_DIRECT JWKS_URL API_KEY_PEPPER EPCIS_APP_DB_PASSWORD
 #            EPCIS_MIGRATOR_DB_PASSWORD GITHUB_REPO
@@ -23,12 +24,14 @@ if [ ${#missing[@]} -gt 0 ]; then
   echo "Faltan variables de entorno: ${missing[*]}" >&2
   exit 1
 fi
-for t in gh vercel supabase pnpm node psql; do
+for t in gh vercel supabase pnpm node openssl; do
   command -v "$t" >/dev/null || { echo "Falta la herramienta: $t" >&2; exit 1; }
 done
 
 JWT_ISSUER="${JWT_ISSUER:-https://${SUPABASE_PROJECT_REF}.supabase.co/auth/v1}"
 JWT_AUDIENCE="${JWT_AUDIENCE:-authenticated}"
+# Aprobaciones requeridas en PRs a main. Si trabajas solo usa 0 (GitHub no deja aprobar tu propio PR).
+REQUIRED_APPROVALS="${REQUIRED_APPROVALS:-1}"
 STEP="${1:-all}"
 
 confirm() {
@@ -40,6 +43,11 @@ confirm() {
 # URL con usuario/contraseña reemplazados (Supavisor exige usuario <rol>.<ref>). Sin imprimir.
 with_user() { # with_user <url> <usuario> <contraseña>
   node -e 'const u=new URL(process.argv[1]);u.username=encodeURIComponent(process.argv[2]);u.password=encodeURIComponent(process.argv[3]);process.stdout.write(u.toString())' "$1" "$2" "$3"
+}
+
+# Consulta SQL de solo lectura que devuelve un valor (sin psql). Uso: sql1 <url> <consulta fija>
+sql1() {
+  node -e 'const pg=require("postgres");const s=pg(process.argv[1],{ssl:"require",max:1,onnotice:()=>{}});s.unsafe(process.argv[2]).then(r=>{process.stdout.write(String(Object.values(r[0]??{})[0]));return s.end()}).catch(e=>{console.error(e.message.replace(/postgres(ql)?:\/\/\S+/g,"[url]"));process.exit(1)})' "$1" "$2"
 }
 
 APP_URL="$(with_user "$DATABASE_URL" "epcis_app.${SUPABASE_PROJECT_REF}" "$EPCIS_APP_DB_PASSWORD")"
@@ -89,10 +97,10 @@ fi
 if confirm db "Vincular Supabase, crear roles epcis_app/epcis_migrator (contraseñas del entorno), habilitar pgmq y migrar PRODUCCIÓN."; then
   supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD" >/dev/null
   DATABASE_URL_ADMIN="$ADMIN_URL" DATABASE_SSL=require pnpm -s db:bootstrap
-  echo "  pgmq disponible: $(psql "$ADMIN_URL" -tAc "select exists(select 1 from pg_available_extensions where name='pgmq')")"
+  echo "  pgmq disponible: $(sql1 "$ADMIN_URL" "select exists(select 1 from pg_available_extensions where name='pgmq')")"
   DATABASE_URL_DIRECT="$MIGRATOR_URL" DATABASE_SSL=require pnpm -s db:migrate
   echo "  Verificando que anon no ve el schema epcis…"
-  test "$(psql "$ADMIN_URL" -tAc "select has_schema_privilege('anon','epcis','USAGE')")" = "f" && echo "  anon sin acceso ✓"
+  test "$(sql1 "$ADMIN_URL" "select has_schema_privilege('anon','epcis','USAGE')")" = "false" && echo "  anon sin acceso ✓"
 fi
 
 # --------------------------------------------------------------------------- 4. GitHub: environments y secretos
@@ -122,14 +130,14 @@ fi
 
 # --------------------------------------------------------------------------- 5. protección
 if confirm protect "Proteger main (PR, 1 aprobación, checks requeridos, sin force-push) y activar Vercel Authentication en previews."; then
-  gh api -X PUT "repos/${GITHUB_REPO}/branches/main/protection" --input - >/dev/null <<'JSON'
+  gh api -X PUT "repos/${GITHUB_REPO}/branches/main/protection" --input - >/dev/null <<JSON
 {
   "required_status_checks": {
     "strict": true,
     "contexts": ["lint", "tests", "gitleaks", "audit", "docker", "Analyze (javascript-typescript)"]
   },
   "enforce_admins": true,
-  "required_pull_request_reviews": { "required_approving_review_count": 1, "dismiss_stale_reviews": true },
+  "required_pull_request_reviews": { "required_approving_review_count": ${REQUIRED_APPROVALS}, "dismiss_stale_reviews": true },
   "restrictions": null,
   "allow_force_pushes": false,
   "allow_deletions": false,
