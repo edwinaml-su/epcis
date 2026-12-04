@@ -11,8 +11,9 @@ const { app } = bootstrap({
   background: (task) => waitUntil(task().catch(() => undefined)),
 });
 
+// Solo exports con nombre por método (handlers Web estándar). Un `export default` haría que
+// Vercel lo tratara como handler Node clásico (req, res) y Hono recibiría un IncomingMessage.
 const handler = handle(app);
 export const GET = handler;
 export const POST = handler;
 export const OPTIONS = handler;
-export default handler;
