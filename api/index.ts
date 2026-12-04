@@ -1,14 +1,18 @@
+import { waitUntil } from '@vercel/functions';
 import { handle } from 'hono/vercel';
 import { bootstrap } from '../src/bootstrap.js';
 
 /**
- * Adaptador Vercel (Node.js runtime, Fluid compute).
- * vercel.json reescribe todas las rutas a esta función.
- * La conexión a Postgres se crea una vez por instancia y se reutiliza.
+ * Adaptador Vercel (runtime Node.js, Fluid compute). vercel.json reescribe todas las rutas aquí.
+ * La conexión a Postgres (pooler Supavisor) se crea una vez por instancia y se reutiliza.
+ * Las tareas posteriores a la respuesta (drenar la cola de captura, auditoría) usan waitUntil.
  */
-const { app } = bootstrap();
+const { app } = bootstrap({
+  background: (task) => waitUntil(task().catch(() => undefined)),
+});
 
-export const GET = handle(app);
-export const POST = handle(app);
-export const OPTIONS = handle(app);
-export default handle(app);
+const handler = handle(app);
+export const GET = handler;
+export const POST = handler;
+export const OPTIONS = handler;
+export default handler;

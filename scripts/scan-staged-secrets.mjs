@@ -11,7 +11,7 @@ const diff = execFileSync('git', ['diff', '--cached', '-U0', '--no-color'], {
 const patterns = [
   [
     'URL postgres con contraseña',
-    /postgres(?:ql)?:\/\/[^:\s/]+:(?!CAMBIAME|test@|test\b|pass@|postgres@|\$)[^@\s]{6,}@/,
+    /postgres(?:ql)?:\/\/[^:\s/]+:(?!CAMBIAME|local_only|test@|test\b|pass@|postgres@|\$)[^@\s]{6,}@/,
   ],
   ['JWT', /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
   ['Supabase token', /sbp_[a-f0-9]{20,}/],

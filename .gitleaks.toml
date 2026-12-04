@@ -11,7 +11,7 @@ regex = '''postgres(?:ql)?://[^:\s/]+:([^@\s]{6,})@'''
 secretGroup = 1
 keywords = ["postgres"]
 [rules.allowlist]
-regexes = ['''(?i)CAMBIAME|test|example|password|postgres@|\$\{''']
+regexes = ['''(?i)^(CAMBIAME|local_only.*|test|postgres|example|password|pass)$|^\$''']
 
 [[rules]]
 id = "supabase-access-token"

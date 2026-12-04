@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+scratch
+.git
+.github
+.vercel
+.env
+.env.*
+!.env.example
+supabase/.temp
+*.log

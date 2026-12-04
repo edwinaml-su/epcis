@@ -1,0 +1,62 @@
+# Todo en local sin Supabase ni Vercel: Postgres con pgmq + migraciones + API.
+#   cp .env.example .env    (ajusta las contraseñas)
+#   docker compose up --build
+# Solo para desarrollo/pruebas: TLS deshabilitado hacia la base dentro de la red de compose.
+name: trazabilidad-epcis
+
+services:
+  db:
+    image: ghcr.io/pgmq/pg18-pgmq:v1.10.0
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - '127.0.0.1:54322:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: { context: ., target: tools }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_SSL: disable
+      DATABASE_URL_ADMIN: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/postgres
+      DATABASE_URL_DIRECT: postgresql://epcis_migrator:${EPCIS_MIGRATOR_DB_PASSWORD:-local_only_migrator}@db:5432/postgres
+      EPCIS_APP_DB_PASSWORD: ${EPCIS_APP_DB_PASSWORD:-local_only_app}
+      EPCIS_MIGRATOR_DB_PASSWORD: ${EPCIS_MIGRATOR_DB_PASSWORD:-local_only_migrator}
+    entrypoint: ['sh', '-c', 'pnpm db:bootstrap && pnpm db:migrate']
+    restart: 'no'
+
+  api:
+    build: { context: ., target: runtime }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://epcis_app:${EPCIS_APP_DB_PASSWORD:-local_only_app}@db:5432/postgres
+      DATABASE_SSL: disable
+      API_KEY_PEPPER: ${API_KEY_PEPPER:?Define API_KEY_PEPPER en .env (openssl rand -base64 32)}
+      JWKS_URL: ${JWKS_URL:-}
+      JWT_ISSUER: ${JWT_ISSUER:-}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ENABLE_DOCS: ${ENABLE_DOCS:-true}
+    ports:
+      - '127.0.0.1:3000:3000'
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  pgdata:

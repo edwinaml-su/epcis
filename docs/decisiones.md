@@ -104,3 +104,15 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
 - **Rutas desconocidas sin autenticación → 401** (no se revela qué rutas existen).
 - **OpenAPI 3.1** en `/openapi.json` y Scalar en `/docs`; deshabilitados en producción salvo
   `ENABLE_DOCS=true`. `/docs` tiene una CSP propia (permite el CDN de Scalar); el resto, `default-src 'none'`.
+
+## Fase 8 — portabilidad
+
+- **Dockerfile multi-stage** (`deps → build → prod-deps → runtime`, más `tools` para migraciones);
+  runtime `node:22-slim`, usuario `node`, archivos de la app propiedad de root (no modificables),
+  healthcheck con `fetch`. Recomendado fijar la imagen base por digest.
+- **docker-compose** con `ghcr.io/pgmq/pg18-pgmq:v1.10.0` (imagen oficial de pgmq, la que indica
+  su README), servicio `migrate` de un solo uso y API con `read_only`, `cap_drop: ALL` y
+  `no-new-privileges`. No pude construir las imágenes en el entorno de desarrollo (sin daemon de
+  Docker): la primera ejecución de CI (Trivy) las valida.
+- **Worker en Node**: `server.ts` drena la cola cada `WORKER_INTERVAL_MS`; en Vercel se drena con
+  `waitUntil` tras cada captura (no hay procesos persistentes).
