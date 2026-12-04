@@ -116,3 +116,22 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
   Docker): la primera ejecución de CI (Trivy) las valida.
 - **Worker en Node**: `server.ts` drena la cola cada `WORKER_INTERVAL_MS`; en Vercel se drena con
   `waitUntil` tras cada captura (no hay procesos persistentes).
+
+## Fase 9 — CI/CD
+
+- **`deploy.yml` se dispara con `workflow_run` de CI en verde**: así el despliegue usa siempre la
+  versión del workflow que está en `main` (un PR no puede alterar cómo se despliega ni leer secretos
+  de producción). Los previews solo se construyen para PRs del mismo repositorio.
+- **Dos aprobaciones en producción**: `migrate` y `deploy-prod` usan el environment `production`
+  (único lugar con secretos de producción), así que GitHub pide revisar ambos. Es intencional:
+  primero se aprueba la migración y, al terminar, el despliegue.
+- **`DATABASE_URL_PREVIEW`** (secreto del environment `preview`) es la URL _directa_ del rol
+  `epcis_migrator` de un proyecto Supabase de **staging**: se usa para migrar staging antes del preview.
+  La URL runtime del preview (`DATABASE_URL`) se configura en Vercel para el entorno _Preview_.
+- **gitleaks en CI** se instala desde la release oficial verificando SHA-256 (la action oficial exige
+  licencia para organizaciones).
+- **osv-scanner** falla ante cualquier vulnerabilidad conocida (no filtra por severidad); se puede
+  ignorar una puntual con `osv-scanner.toml`. `pnpm audit` y Trivy fallan con altas/críticas.
+- **SBOM** CycloneDX con `anchore/sbom-action` (syft) en cada build de producción, como artifact.
+- Vercel CLI fijada (`vercel@68.6.0`); `supabase/setup-cli` con `version: latest` (la action sí
+  está fijada por SHA) — conviene fijar la versión de la CLI tras la primera ejecución verde.

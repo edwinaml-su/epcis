@@ -1,0 +1,184 @@
+# Despliegue: solo se ejecuta cuando CI terminó en verde (workflow_run), usando SIEMPRE la versión
+# de este archivo que está en la rama por defecto (un PR no puede modificar cómo se despliega).
+#  - PR (mismo repositorio): preview en Vercel (protegido con Vercel Authentication) + comentario.
+#  - push a main: migrate (environment production, aprobación manual) → deploy-prod → smoke tests
+#    → rollback automático si fallan.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+env:
+  NODE_VERSION: '22'
+  VERCEL_CLI: vercel@68.6.0
+
+jobs:
+  preview:
+    name: preview
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preview
+    concurrency:
+      group: preview-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrar la base de staging (solo si existe DATABASE_URL_PREVIEW; nunca producción)
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_PREVIEW }}
+          DATABASE_SSL: require
+        run: |
+          if [ -z "$DATABASE_URL_DIRECT" ]; then
+            echo "::notice::Sin DATABASE_URL_PREVIEW: el preview se despliega sin migrar (ver README)."
+          else
+            pnpm db:migrate
+          fi
+      - run: pnpm add -g ${{ env.VERCEL_CLI }}
+      - run: vercel pull --yes --environment=preview --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - id: deploy
+        run: |
+          url="$(vercel deploy --prebuilt --token "$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Comentar la URL en el PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.deploy.outputs.url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "Preview desplegado para \`${SHA:0:7}\`: $URL (protegido con Vercel Authentication)"
+          fi
+
+  migrate:
+    name: migrate
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production # requiere aprobación manual
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: drizzle-kit migrate (epcis_migrator, conexión directa, TLS)
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          DATABASE_SSL: require
+        run: pnpm db:migrate
+
+  deploy-prod:
+    name: deploy-prod
+    needs: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: SBOM CycloneDX
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          artifact-name: sbom-${{ github.event.workflow_run.head_sha }}.cdx.json
+      - run: pnpm add -g ${{ env.VERCEL_CLI }}
+      - run: vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build --prod --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - id: deploy
+        run: |
+          url="$(vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - name: Smoke tests
+        id: smoke
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          SMOKE_API_KEY: ${{ secrets.SMOKE_API_KEY }}
+        run: |
+          set -euo pipefail
+          check() { # check <ruta> <status esperado> [cabecera]
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 ${3:+-H "$3"} "$URL$1")"
+            echo "$1 → $code"; test "$code" = "$2"
+          }
+          check /health 200
+          check /health/db 200
+          check /events 401
+          if [ -n "${SMOKE_API_KEY:-}" ]; then check /eventTypes 200 "X-API-Key: $SMOKE_API_KEY"; else echo "::warning::Sin SMOKE_API_KEY"; fi
+      - name: Rollback automático si fallan los smoke tests
+        if: failure() && steps.deploy.outcome == 'success'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          vercel rollback --yes --token "$VERCEL_TOKEN"
+          echo "::error::Smoke tests fallaron: se hizo rollback al despliegue de producción anterior."
+          exit 1
