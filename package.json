@@ -20,7 +20,11 @@
     "test:integration": "vitest run tests/integration",
     "coverage": "vitest run --coverage",
     "prepare": "lefthook install || true",
-    "secrets:scan": "gitleaks git --redact --no-banner -c .gitleaks.toml"
+    "secrets:scan": "gitleaks git --redact --no-banner -c .gitleaks.toml",
+    "db:generate": "drizzle-kit generate",
+    "db:bootstrap": "tsx scripts/db-bootstrap.ts",
+    "db:migrate": "drizzle-kit migrate",
+    "db:setup": "pnpm db:bootstrap && pnpm db:migrate"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

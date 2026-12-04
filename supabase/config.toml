@@ -1,0 +1,40 @@
+# Configuración de `supabase start` para desarrollo local y CI.
+# La API usa su propio schema `epcis`, que NO se expone por la Data API (PostgREST).
+project_id = "trazabilidad-epcis"
+
+[api]
+enabled = true
+port = 54321
+# NO agregar "epcis" aquí: el schema no debe quedar expuesto con la anon key.
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[storage]
+enabled = false
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[auth]
+enabled = false
