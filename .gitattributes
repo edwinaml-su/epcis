@@ -1,0 +1,4 @@
+# Finales de línea LF en todo el repo (scripts de shell y CI fallan con CRLF)
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
