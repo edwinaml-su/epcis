@@ -33,6 +33,13 @@ ENTRYPOINT ["pnpm"]
 # ---- runtime mínimo
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production PORT=3000
+# Parches de seguridad del sistema base y fuera npm/corepack: la API no los usa en ejecución
+# y traen dependencias con vulnerabilidades (detectadas por Trivy).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 # Archivos propiedad de root y solo lectura para el usuario de ejecución
 COPY --from=prod-deps /app/node_modules ./node_modules

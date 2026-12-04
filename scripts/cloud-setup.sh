@@ -32,6 +32,9 @@ JWT_ISSUER="${JWT_ISSUER:-https://${SUPABASE_PROJECT_REF}.supabase.co/auth/v1}"
 JWT_AUDIENCE="${JWT_AUDIENCE:-authenticated}"
 # Aprobaciones requeridas en PRs a main. Si trabajas solo usa 0 (GitHub no deja aprobar tu propio PR).
 REQUIRED_APPROVALS="${REQUIRED_APPROVALS:-1}"
+# Equipo de Vercel (slug de la URL vercel.com/<slug>). Necesario si el token está limitado a un equipo.
+VSCOPE=()
+[ -n "${VERCEL_SCOPE:-}" ] && VSCOPE=(--scope "$VERCEL_SCOPE")
 STEP="${1:-all}"
 
 confirm() {
@@ -47,7 +50,7 @@ with_user() { # with_user <url> <usuario> <contraseña>
 
 # Consulta SQL de solo lectura que devuelve un valor (sin psql). Uso: sql1 <url> <consulta fija>
 sql1() {
-  node -e 'const pg=require("postgres");const s=pg(process.argv[1],{ssl:"require",max:1,onnotice:()=>{}});s.unsafe(process.argv[2]).then(r=>{process.stdout.write(String(Object.values(r[0]??{})[0]));return s.end()}).catch(e=>{console.error(e.message.replace(/postgres(ql)?:\/\/\S+/g,"[url]"));process.exit(1)})' "$1" "$2"
+  node -e 'const m=require("postgres");const pg=m.default??m;const s=pg(process.argv[1],{ssl:"require",max:1,onnotice:()=>{}});s.unsafe(process.argv[2]).then(r=>{process.stdout.write(String(Object.values(r[0]??{})[0]));return s.end()}).catch(e=>{console.error(e.message.replace(/postgres(ql)?:\/\/\S+/g,"[url]"));process.exit(1)})' "$1" "$2"
 }
 
 APP_URL="$(with_user "$DATABASE_URL" "epcis_app.${SUPABASE_PROJECT_REF}" "$EPCIS_APP_DB_PASSWORD")"
@@ -67,10 +70,18 @@ fi
 
 # --------------------------------------------------------------------------- 2. Vercel
 if confirm vercel "Vincular el proyecto de Vercel y cargar variables (production y preview)."; then
-  vercel link --yes --token "$VERCEL_TOKEN" >/dev/null
+  if [ ! -f .vercel/project.json ]; then
+    vercel link --yes --project epcis "${VSCOPE[@]}" --token "$VERCEL_TOKEN"
+    echo "  IMPORTANTE: en Vercel → epcis → Settings → Git, desconecta el repositorio si quedó conectado."
+  fi
+  V_PROJECT_ID="$(node -p 'require("./.vercel/project.json").projectId')"
+  V_TEAM_ID="$(node -p 'require("./.vercel/project.json").orgId')"
+  # API REST de Vercel (upsert): la CLI no admite agregar variables de Preview sin preguntar la rama.
+  # El valor viaja por variable de entorno y stdin; nunca aparece en la línea de comandos ni en pantalla.
   set_env() { # set_env <nombre> <entorno> <valor>
-    vercel env rm "$1" "$2" --yes --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true
-    printf '%s' "$3" | vercel env add "$1" "$2" --token "$VERCEL_TOKEN" >/dev/null
+    SE_KEY="$1" SE_TARGET="$2" SE_VALUE="$3" node -e 'process.stdout.write(JSON.stringify({key:process.env.SE_KEY,value:process.env.SE_VALUE,type:"encrypted",target:[process.env.SE_TARGET]}))' |
+      curl -sS -f -o /dev/null -X POST "https://api.vercel.com/v10/projects/${V_PROJECT_ID}/env?upsert=true&teamId=${V_TEAM_ID}" \
+        -H "Authorization: Bearer ${VERCEL_TOKEN}" -H "Content-Type: application/json" --data-binary @-
     echo "  $1 ($2) ✓"
   }
   for e in production preview; do
@@ -100,7 +111,7 @@ if confirm db "Vincular Supabase, crear roles epcis_app/epcis_migrator (contrase
   echo "  pgmq disponible: $(sql1 "$ADMIN_URL" "select exists(select 1 from pg_available_extensions where name='pgmq')")"
   DATABASE_URL_DIRECT="$MIGRATOR_URL" DATABASE_SSL=require pnpm -s db:migrate
   echo "  Verificando que anon no ve el schema epcis…"
-  test "$(sql1 "$ADMIN_URL" "select has_schema_privilege('anon','epcis','USAGE')")" = "false" && echo "  anon sin acceso ✓"
+  if [ "$(sql1 "$ADMIN_URL" "select has_schema_privilege('anon','epcis','USAGE')")" = "false" ]; then echo "  anon sin acceso ✓"; else echo "  ERROR: anon tiene acceso al schema epcis" >&2; exit 1; fi
 fi
 
 # --------------------------------------------------------------------------- 4. GitHub: environments y secretos
