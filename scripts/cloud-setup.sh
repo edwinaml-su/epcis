@@ -50,7 +50,7 @@ with_user() { # with_user <url> <usuario> <contraseña>
 
 # Consulta SQL de solo lectura que devuelve un valor (sin psql). Uso: sql1 <url> <consulta fija>
 sql1() {
-  node -e 'const pg=require("postgres");const s=pg(process.argv[1],{ssl:"require",max:1,onnotice:()=>{}});s.unsafe(process.argv[2]).then(r=>{process.stdout.write(String(Object.values(r[0]??{})[0]));return s.end()}).catch(e=>{console.error(e.message.replace(/postgres(ql)?:\/\/\S+/g,"[url]"));process.exit(1)})' "$1" "$2"
+  node -e 'const m=require("postgres");const pg=m.default??m;const s=pg(process.argv[1],{ssl:"require",max:1,onnotice:()=>{}});s.unsafe(process.argv[2]).then(r=>{process.stdout.write(String(Object.values(r[0]??{})[0]));return s.end()}).catch(e=>{console.error(e.message.replace(/postgres(ql)?:\/\/\S+/g,"[url]"));process.exit(1)})' "$1" "$2"
 }
 
 APP_URL="$(with_user "$DATABASE_URL" "epcis_app.${SUPABASE_PROJECT_REF}" "$EPCIS_APP_DB_PASSWORD")"
@@ -111,7 +111,7 @@ if confirm db "Vincular Supabase, crear roles epcis_app/epcis_migrator (contrase
   echo "  pgmq disponible: $(sql1 "$ADMIN_URL" "select exists(select 1 from pg_available_extensions where name='pgmq')")"
   DATABASE_URL_DIRECT="$MIGRATOR_URL" DATABASE_SSL=require pnpm -s db:migrate
   echo "  Verificando que anon no ve el schema epcis…"
-  test "$(sql1 "$ADMIN_URL" "select has_schema_privilege('anon','epcis','USAGE')")" = "false" && echo "  anon sin acceso ✓"
+  if [ "$(sql1 "$ADMIN_URL" "select has_schema_privilege('anon','epcis','USAGE')")" = "false" ]; then echo "  anon sin acceso ✓"; else echo "  ERROR: anon tiene acceso al schema epcis" >&2; exit 1; fi
 fi
 
 # --------------------------------------------------------------------------- 4. GitHub: environments y secretos
