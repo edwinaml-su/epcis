@@ -1,0 +1,20 @@
+# dependencias y builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secretos y estado local (NUNCA versionar)
+.env
+.env.*
+!.env.example
+.vercel/
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.key
+
+# varios
+.DS_Store
+*.log
+sbom*.json

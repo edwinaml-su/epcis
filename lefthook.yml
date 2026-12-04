@@ -1,0 +1,17 @@
+# Hooks locales. Instalación automática con `pnpm install` (script prepare).
+pre-commit:
+  parallel: false
+  commands:
+    gitleaks:
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --staged --redact --no-banner -c .gitleaks.toml
+        else
+          echo "gitleaks no está instalado: https://github.com/gitleaks/gitleaks#installing" >&2
+          exit 1
+        fi
+    secret-patterns:
+      run: node scripts/scan-staged-secrets.mjs
+    lint:
+      glob: '*.{ts,js}'
+      run: pnpm exec eslint --max-warnings=0 {staged_files}

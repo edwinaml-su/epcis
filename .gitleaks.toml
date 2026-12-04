@@ -1,0 +1,30 @@
+title = "trazabilidad-epcis"
+
+[extend]
+useDefault = true
+
+# Patrones propios además de los de gitleaks
+[[rules]]
+id = "postgres-url-with-password"
+description = "URL de Postgres con contraseña"
+regex = '''postgres(?:ql)?://[^:\s/]+:([^@\s]{6,})@'''
+secretGroup = 1
+keywords = ["postgres"]
+[rules.allowlist]
+regexes = ['''(?i)CAMBIAME|test|example|password|postgres@|\$\{''']
+
+[[rules]]
+id = "supabase-access-token"
+description = "Supabase personal access token"
+regex = '''sbp_[a-f0-9]{40}'''
+keywords = ["sbp_"]
+
+[[rules]]
+id = "epcis-api-key"
+description = "API key de este proyecto"
+regex = '''epk_[A-Za-z0-9]{8}_[A-Za-z0-9_-]{32,}'''
+keywords = ["epk_"]
+
+[allowlist]
+description = "fixtures y vectores públicos"
+paths = ['''pnpm-lock\.yaml''', '''schemas/.*\.json''', '''tests/fixtures/vectors/.*''']
