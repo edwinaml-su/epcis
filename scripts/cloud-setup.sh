@@ -32,6 +32,9 @@ JWT_ISSUER="${JWT_ISSUER:-https://${SUPABASE_PROJECT_REF}.supabase.co/auth/v1}"
 JWT_AUDIENCE="${JWT_AUDIENCE:-authenticated}"
 # Aprobaciones requeridas en PRs a main. Si trabajas solo usa 0 (GitHub no deja aprobar tu propio PR).
 REQUIRED_APPROVALS="${REQUIRED_APPROVALS:-1}"
+# Equipo de Vercel (slug de la URL vercel.com/<slug>). Necesario si el token está limitado a un equipo.
+VSCOPE=()
+[ -n "${VERCEL_SCOPE:-}" ] && VSCOPE=(--scope "$VERCEL_SCOPE")
 STEP="${1:-all}"
 
 confirm() {
@@ -67,10 +70,10 @@ fi
 
 # --------------------------------------------------------------------------- 2. Vercel
 if confirm vercel "Vincular el proyecto de Vercel y cargar variables (production y preview)."; then
-  vercel link --yes --token "$VERCEL_TOKEN" >/dev/null
+  vercel link --yes --project epcis "${VSCOPE[@]}" --token "$VERCEL_TOKEN"
   set_env() { # set_env <nombre> <entorno> <valor>
-    vercel env rm "$1" "$2" --yes --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true
-    printf '%s' "$3" | vercel env add "$1" "$2" --token "$VERCEL_TOKEN" >/dev/null
+    vercel env rm "$1" "$2" --yes "${VSCOPE[@]}" --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true
+    printf '%s' "$3" | vercel env add "$1" "$2" "${VSCOPE[@]}" --token "$VERCEL_TOKEN" >/dev/null
     echo "  $1 ($2) ✓"
   }
   for e in production preview; do
