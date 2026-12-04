@@ -179,7 +179,13 @@ export function createApp(deps: AppDeps) {
     const limiter = deps.rateLimiter;
     app.use(
       '*',
-      guard(rateLimit(limiter, env.RATE_LIMIT_IP_PER_MINUTE, (c) => `ip:${ipOf(c) ?? 'unknown'}`)),
+      guard(
+        rateLimit(limiter, env.RATE_LIMIT_IP_PER_MINUTE, (c) => {
+          const ip = ipOf(c);
+          // sin IP fiable no se agrupa a todos en un solo bucket (sería un DoS global)
+          return ip ? `ip:${ip}` : null;
+        }),
+      ),
     );
   }
   app.use('*', guard(authenticate({ env, apiClients: deps.apiClients, jwks: deps.jwks })));

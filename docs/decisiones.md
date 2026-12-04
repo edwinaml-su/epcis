@@ -99,7 +99,7 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
   asimétricos permitidos (`JWT_ALGORITHMS`, sin `none` ni `HS*`). Scopes desde `scope`/`scopes` o
   `app_metadata.scopes` (Supabase Auth); sistemas origen desde `source_systems` o `app_metadata.source_systems`.
 - **Rate limit en Postgres** (ventana fija de 60 s) por IP (antes de autenticar, frena fuerza bruta)
-  y por principal. Si la base no responde, *fail-open* con log de advertencia.
+  y por principal. Si la base no responde, _fail-open_ con log de advertencia.
 - **IP del cliente**: `X-Forwarded-For` solo si `TRUST_PROXY=true` (Vercel); en Docker, la del socket.
 - **Rutas desconocidas sin autenticación → 401** (no se revela qué rutas existen).
 - **OpenAPI 3.1** en `/openapi.json` y Scalar en `/docs`; deshabilitados en producción salvo
