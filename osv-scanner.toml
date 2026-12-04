@@ -1,0 +1,10 @@
+# Excepciones revisadas de osv-scanner. Cada una con motivo y fecha de revisión.
+
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-03-31T00:00:00Z
+reason = """
+esbuild 0.18.20 solo llega como dependencia de desarrollo (drizzle-kit -> @esbuild-kit/core-utils).
+La vulnerabilidad afecta al servidor de desarrollo de esbuild (`esbuild serve`), que este proyecto
+no usa, y el paquete no se incluye en la imagen de producción ni en Vercel. Revisar al actualizar drizzle-kit.
+"""
