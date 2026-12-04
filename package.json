@@ -24,7 +24,12 @@
     "db:generate": "drizzle-kit generate",
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
     "db:migrate": "drizzle-kit migrate",
-    "db:setup": "pnpm db:bootstrap && pnpm db:migrate"
+    "db:setup": "pnpm db:bootstrap && pnpm db:migrate",
+    "seed": "tsx scripts/seed.ts",
+    "keys:create": "tsx scripts/keys.ts create",
+    "keys:rotate": "tsx scripts/keys.ts rotate",
+    "keys:revoke": "tsx scripts/keys.ts revoke",
+    "keys:list": "tsx scripts/keys.ts list"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

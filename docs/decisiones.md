@@ -90,3 +90,17 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
   entradas de la transformación que lo produjo); `forward` = a dónde fue (contenido y salidas de
   transformaciones donde fue entrada). Profundidad por defecto 5, máximo `GRAPH_MAX_DEPTH`, tope de
   2000 filas y `statement_timeout`.
+
+## Fase 6 — autenticación, límites y documentación
+
+- **API key**: `epk_<prefijo de 8>_<secreto de 43 base64url>`; se busca por prefijo y se compara
+  SHA-256(pepper:key) en tiempo constante (también contra un hash de relleno si el prefijo no existe).
+- **JWT**: `jose` + JWKS remoto (`JWKS_URL`), valida `iss`, `aud`, `exp`, `nbf`, algoritmos
+  asimétricos permitidos (`JWT_ALGORITHMS`, sin `none` ni `HS*`). Scopes desde `scope`/`scopes` o
+  `app_metadata.scopes` (Supabase Auth); sistemas origen desde `source_systems` o `app_metadata.source_systems`.
+- **Rate limit en Postgres** (ventana fija de 60 s) por IP (antes de autenticar, frena fuerza bruta)
+  y por principal. Si la base no responde, *fail-open* con log de advertencia.
+- **IP del cliente**: `X-Forwarded-For` solo si `TRUST_PROXY=true` (Vercel); en Docker, la del socket.
+- **Rutas desconocidas sin autenticación → 401** (no se revela qué rutas existen).
+- **OpenAPI 3.1** en `/openapi.json` y Scalar en `/docs`; deshabilitados en producción salvo
+  `ENABLE_DOCS=true`. `/docs` tiene una CSP propia (permite el CDN de Scalar); el resto, `default-src 'none'`.
