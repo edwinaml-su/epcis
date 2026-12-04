@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -147,7 +148,9 @@ export const edges = epcis.table(
   },
   (t) => [
     index('edges_source_system_idx').on(t.sourceSystem),
-    uniqueIndex('edges_src_dst_type_uq').on(t.src, t.dst, t.type),
+    unique('edges_src_dst_type_source_uq')
+      .on(t.src, t.dst, t.type, t.sourceSystem)
+      .nullsNotDistinct(),
     index('edges_src_type_idx').on(t.src, t.type),
     index('edges_dst_type_idx').on(t.dst, t.type),
   ],

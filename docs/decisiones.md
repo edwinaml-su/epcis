@@ -61,3 +61,15 @@ Formato: fecha · decisión · motivo. Cuando el estándar EPCIS 2.0 es ambiguo 
 - **bizStep/disposition se guardan en forma corta CBV** (`shipping`) y los filtros `EQ_bizStep`
   aceptan forma corta, URN o URI web (como OpenEPCIS). EPCs y ubicaciones se indexan en forma
   canónica GS1 Digital Link, así `MATCH_epc` funciona con URN o DL indistintamente.
+
+## Fase 4 — consultas y grafo
+
+- **Parámetros de lista**: se aceptan repetidos (`?eventType=A&eventType=B`) o separados por `|`
+  (`?eventType=A|B`), como en la vinculación REST de EPCIS 2.0.
+- **Paginación por cursor** (`nextPageToken` opaco con `(eventTime|recordTime, pk)`) y cabecera
+  `Link: <…>; rel="next"`. `perPage` mayor que `MAX_PER_PAGE` → 413 (como OpenEPCIS).
+- **Consultas con nombre**: visibles solo para el cliente que las creó (o admin); se guardan tal como
+  llegan y se revalidan al ejecutarse.
+- **Aristas únicas por sistema origen** (migración 0003): el mismo vínculo registrado por dos sistemas
+  se guarda dos veces, para que la autorización por objeto también aplique al grafo.
+  `ON CONFLICT DO NOTHING` sin columnas para que el código sea compatible con ambos índices.

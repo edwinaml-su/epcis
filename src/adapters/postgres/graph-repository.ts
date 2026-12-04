@@ -59,7 +59,7 @@ export class PgGraphRepository implements GraphRepository {
         as v(src text, dst text, type text, props jsonb, source_system text)
       join epcis.nodes s on s.key = v.src
       join epcis.nodes d on d.key = v.dst
-      on conflict (src, dst, type) do nothing`;
+      on conflict do nothing`;
     return res.count;
   }
 
